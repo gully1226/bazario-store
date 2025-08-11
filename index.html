@@ -1,0 +1,1084 @@
+```html
+<!doctype html>
+<!--
+  Bazario — Single-file demo (HTML + CSS + JS)
+  - Black / Grey / White theme
+  - Responsive product grid, product detail modal
+  - Search, sorting, category filter
+  - Add-to-cart, cart modal, simple checkout (demo)
+  - Seller "create store" & "add product" (stored in localStorage)
+  - All in one file so you can copy-paste into index.html and open in a browser
+
+  How to use:
+  1. Save this file as `index.html`
+  2. Open in your browser (double-click or drag to Chrome/Edge/Firefox)
+  3. To reset demo data, open developer console and run:
+       localStorage.removeItem('bazario_products'); localStorage.removeItem('bazario_stores');
+-->
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Bazario — Demo Marketplace</title>
+  <style>
+    :root{
+      --bg:#0b0b0b;      /* black */
+      --panel:#0f1720;   /* very dark grey */
+      --muted:#9ca3af;   /* grey text */
+      --surface:#111827; /* heading bg */
+      --card:#ffffff;    /* card bg - white */
+      --soft:#f3f4f6;    /* page bg light */
+      --accent:#111827;  /* black accents */
+    }
+    /* Reset */
+    *{box-sizing:border-box;margin:0;padding:0;font-family:Inter,ui-sans-serif,system-ui,-apple-system,'Segoe UI',Roboto,'Helvetica Neue',Arial}
+    html,body,#root{height:100%}
+    body{background:var(--soft);color:var(--accent);line-height:1.4}
+    a{color:inherit;text-decoration:none}
+    img{max-width:100%;display:block}
+    /* Header */
+    .header{
+      background:var(--bg); color:#fff;
+      padding:14px 18px; position:sticky; top:0; z-index:40;
+      box-shadow:0 6px 18px rgba(2,6,23,0.5);
+    }
+    .container{max-width:1200px;margin:0 auto}
+    .header-inner{display:flex;align-items:center;justify-content:space-between;gap:12px}
+    .brand{font-weight:800;font-size:22px;letter-spacing:0.6px}
+    .nav{display:flex;gap:10px;align-items:center}
+    .btn{background:#111827;color:#fff;padding:8px 12px;border-radius:8px;border:none;cursor:pointer;font-weight:600}
+    .btn-outline{background:transparent;border:1px solid #374151;color:#111827;padding:8px 12px;border-radius:8px}
+    .search{background:#0f1720;color:#fff;padding:6px 10px;border-radius:8px;border:1px solid #1f2937;width:280px}
+    .mobile-toggle{display:none}
+    /* Layout */
+    .main{padding:18px}
+    .grid{display:grid;grid-template-columns:1fr 320px;gap:18px}
+    .content{background:transparent}
+    .sidebar{padding:12px;border-radius:10px}
+    /* Product card */
+    .product-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-top:12px}
+    .card{background:var(--card);border-radius:10px;padding:12px;box-shadow:0 6px 18px rgba(2,6,23,0.06);border:1px solid #e6e7ea;display:flex;flex-direction:column;gap:10px}
+    .card .image{height:180px;background:#f3f4f6;border-radius:8px;display:flex;align-items:center;justify-content:center;overflow:hidden}
+    .title{font-weight:700;color:#0f1720}
+    .meta{color:var(--muted);font-size:13px}
+    .price{font-weight:800;color:#0f1720}
+    .card .row{display:flex;align-items:center;justify-content:space-between;gap:8px}
+    .add{background:#0b0b0b;color:#fff;padding:8px 10px;border-radius:8px;border:none;cursor:pointer}
+    /* Cart modal */
+    .modal-backdrop{position:fixed;inset:0;background:rgba(0,0,0,0.5);display:flex;align-items:center;justify-content:center;z-index:60}
+    .modal{background:#fff;width:95%;max-width:760px;border-radius:10px;padding:18px}
+    .cart-row{display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-bottom:1px solid #ececec}
+    .qty{width:56px;padding:6px;border:1px solid #ddd;border-radius:6px}
+    /* Product modal detail */
+    .detail-grid{display:grid;grid-template-columns:1fr 340px;gap:16px}
+    .big-image{height:380px;background:#f3f4f6;border-radius:10px;display:flex;align-items:center;justify-content:center}
+    /* Sidebar styles */
+    .panel{background:#fff;padding:14px;border-radius:10px;border:1px solid #e6e7ea}
+    .panel h4{font-weight:700;margin-bottom:8px}
+    .input,select,textarea{width:100%;padding:8px;border-radius:8px;border:1px solid #d1d5db}
+    .small{font-size:13px;color:var(--muted)}
+    /* Footer */
+    footer{padding:20px;text-align:center;color:var(--muted);font-size:13px;margin-top:18px}
+    /* Responsive */
+    @media (max-width:1000px){
+      .product-grid{grid-template-columns:repeat(2,1fr)}
+      .grid{grid-template-columns:1fr;gap:12px}
+      .sidebar{order:2}
+      .mobile-toggle{display:inline-block}
+      .search{width:150px}
+    }
+    @media (max-width:600px){
+      .product-grid{grid-template-columns:1fr}
+      .brand{font-size:18px}
+      .search{display:none}
+      .mobile-toggle{display:inline-block}
+    }
+    /* tiny helpers */
+    .muted{color:var(--muted)}
+    .center{display:flex;align-items:center;gap:8px}
+    .badge{background:#efefef;padding:6px 8px;border-radius:8px;font-weight:700}
+    .empty{padding:28px;text-align:center;color:var(--muted)}
+  </style>
+</head>
+<body>
+  <header class="header">
+    <div class="container header-inner">
+      <div class="center">
+        <div class="brand">Bazario</div>
+        <div class="muted small" style="margin-left:10px">Your black & white marketplace</div>
+      </div>
+      <div class="nav">
+        <input id="search" placeholder="Search products..." class="search" />
+        <button id="mobileMenu" class="btn-outline mobile-toggle">Menu</button>
+        <button id="cartBtn" class="btn">Cart (<span id="cartCount">0</span>)</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="main container">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:12px">
+      <div>
+        <h1 style="font-size:24px;font-weight:800">Featured products</h1>
+        <p class="muted small">Black / grey / white theme — demo marketplace (static)</p>
+      </div>
+
+      <div style="display:flex;gap:8px;align-items:center">
+        <select id="categoryFilter" class="input" style="width:160px">
+          <option value="">All categories</option>
+        </select>
+        <select id="sortBy" class="input" style="width:160px">
+          <option value="popular">Sort: Popular</option>
+          <option value="low">Price: Low to High</option>
+          <option value="high">Price: High to Low</option>
+        </select>
+        <button id="createStore" class="btn-outline">Create Store</button>
+      </div>
+    </div>
+
+    <section class="grid" style="margin-top:14px">
+      <div class="content">
+        <div id="products" class="product-grid">
+          <!-- product cards injected here -->
+        </div>
+        <div id="emptyPlaceholder" class="empty" style="display:none">No products found</div>
+      </div>
+
+      <aside class="sidebar">
+        <div class="panel">
+          <h4>Seller Tools (demo)</h4>
+          <p class="small">Create a seller store and add products — stored in your browser (localStorage).</p>
+
+          <div style="margin-top:10px">
+            <label class="small">Store name</label>
+            <input id="storeName" class="input" placeholder="My Store" />
+          </div>
+          <div style="margin-top:8px">
+            <label class="small">Product title</label>
+            <input id="prodTitle" class="input" placeholder="Awesome Shoes" />
+          </div>
+          <div style="margin-top:8px;display:grid;grid-template-columns:1fr 1fr;gap:8px">
+            <input id="prodPrice" class="input" placeholder="Price (USD)" />
+            <input id="prodImage" class="input" placeholder="Image URL (optional)" />
+          </div>
+          <div style="margin-top:8px">
+            <select id="prodCategory" class="input">
+              <option>Clothing</option><option>Electronics</option><option>Home</option><option>Beauty</option><option>Sports</option>
+            </select>
+          </div>
+          <div style="margin-top:8px">
+            <textarea id="prodDesc" class="input" placeholder="Short description" rows="3"></textarea>
+          </div>
+          <div style="margin-top:10px;display:flex;gap:8px">
+            <button id="saveStore" class="btn">Create store</button>
+            <button id="addProduct" class="btn-outline">Add product</button>
+          </div>
+        </div>
+
+        <div class="panel" style="margin-top:12px">
+          <h4>Quick Links</h4>
+          <p class="small">Demo-only links to simulate buyer/seller flows.</p>
+          <div style="display:flex;flex-direction:column;gap:8px;margin-top:8px">
+            <button id="viewStores" class="btn-outline">My Stores</button>
+            <button id="clearData" class="btn-outline">Reset Demo Data</button>
+          </div>
+        </div>
+      </aside>
+    </section>
+
+    <footer>
+      © <span id="year"></span> Bazario — Demo marketplace. No real payments.
+    </footer>
+  </main>
+
+  <!-- PRODUCT DETAIL / CART MODALS (hidden initially) -->
+  <div id="modalRoot" style="display:none"></div>
+
+  <script>
+  /****************************************************************
+   * Bazario — Single-file JS
+   * - Product list stored in localStorage key: bazario_products
+   * - Stores stored in localStorage key: bazario_stores
+   * - This code creates a small demo with fake products on first run
+   ****************************************************************/
+
+  (function(){
+    // Utilities
+    function el(q, parent=document) { return parent.querySelector(q) }
+    function elAll(q, parent=document) { return Array.from(parent.querySelectorAll(q)) }
+    function create(tag, attrs={}, ...children){
+      const e = document.createElement(tag)
+      for(const k in attrs) if(k==='style') e.style.cssText = attrs[k]; else e.setAttribute(k, attrs[k])
+      children.forEach(c => { if(typeof c === 'string') e.appendChild(document.createTextNode(c)); else if(c) e.appendChild(c) })
+      return e
+    }
+
+    // DOM refs
+    const productsRoot = el('#products')
+    const cartBtn = el('#cartBtn'); const cartCountEl = el('#cartCount')
+    const searchInput = el('#search'); const sortSelect = el('#sortBy'); const catFilter = el('#categoryFilter')
+    const createStoreBtn = el('#createStore'); const saveStoreBtn = el('#saveStore'); const addProductBtn = el('#addProduct')
+    const viewStoresBtn = el('#viewStores'); const clearDataBtn = el('#clearData'); const yearEl = el('#year')
+
+    yearEl.textContent = new Date().getFullYear()
+
+    // LocalStorage helpers
+    const LS_PRODUCTS = 'bazario_products'
+    const LS_STORES = 'bazario_stores'
+    function loadProducts(){
+      try { return JSON.parse(localStorage.getItem(LS_PRODUCTS)) || [] }
+      catch(e){ return [] }
+    }
+    function saveProducts(list){ localStorage.setItem(LS_PRODUCTS, JSON.stringify(list)) }
+    function loadStores(){ try { return JSON.parse(localStorage.getItem(LS_STORES)) || [] } catch(e){ return [] } }
+    function saveStores(list){ localStorage.setItem(LS_STORES, JSON.stringify(list)) }
+
+    // Seed demo products (only if no products present)
+    function ensureSeed(){
+      const existing = loadProducts()
+      if(existing && existing.length>0) return existing
+      const seed = [
+        { id: 'p1', title: 'Classic T-Shirt', price: 19.99, category:'Clothing', sellerName:'StyleStore', image:'https://picsum.photos/seed/tshirt/800/600', description:'Comfortable cotton tee, multiple sizes', stock:24},
+        { id: 'p2', title: 'Wireless Earbuds', price: 39.99, category:'Electronics', sellerName:'SoundHub', image:'https://picsum.photos/seed/earbuds/800/600', description:'True wireless earbuds with charging case', stock:12},
+        { id: 'p3', title: 'Ceramic Mug Set', price: 14.49, category:'Home', sellerName:'HomeJoy', image:'https://picsum.photos/seed/mug/800/600', description:'Set of 2 ceramic mugs', stock:40},
+        { id: 'p4', title: 'Running Sneakers', price: 54.99, category:'Sports', sellerName:'FitStep', image:'https://picsum.photos/seed/shoes/800/600', description:'Lightweight running shoes', stock:18},
+        { id: 'p5', title: 'Silk Scarf', price: 22.00, category:'Clothing', sellerName:'SilkWay', image:'https://picsum.photos/seed/scarf/800/600', description:'Premium silk scarf', stock:30},
+        { id: 'p6', title: 'Bluetooth Speaker', price: 45.50, category:'Electronics', sellerName:'BeatBox', image:'https://picsum.photos/seed/speaker/800/600', description:'Portable speaker with rich bass', stock:15},
+        { id: 'p7', title: 'Yoga Mat', price: 25.99, category:'Sports', sellerName:'ZenGear', image:'https://picsum.photos/seed/yogamat/800/600', description:'Non-slip yoga mat', stock:22},
+        { id: 'p8', title: 'Desk Lamp', price: 18.75, category:'Home', sellerName:'BrightHome', image:'https://picsum.photos/seed/lamp/800/600', description:'Adjustable LED desk lamp', stock:28},
+        { id: 'p9', title: 'Face Moisturizer', price: 12.99, category:'Beauty', sellerName:'GlowLab', image:'https://picsum.photos/seed/cream/800/600', description:'Hydrating daily moisturizer', stock:50}
+      ]
+      saveProducts(seed)
+      return seed
+    }
+
+    // Cart (in-memory)
+    let CART = []
+    function updateCartCount(){ cartCountEl.textContent = CART.reduce((s,i)=>s+i.qty,0) }
+
+    // Render helpers
+    function buildCard(p){
+      const card = create('div',{class:'card'})
+      const imgWrap = create('div',{class:'image'}, create('img',{src:p.image, alt:p.title}))
+      const title = create('div',{class:'title'}, p.title)
+      const meta = create('div',{class:'meta'}, p.sellerName + ' • ' + p.category)
+      const price = create('div',{class:'price'}, '$' + Number(p.price).toFixed(2))
+      const row = create('div',{class:'row'})
+      const addBtn = create('button',{class:'add'}, 'Add')
+      addBtn.addEventListener('click', ()=>{ addToCart(p) })
+      row.appendChild(price); row.appendChild(addBtn)
+      imgWrap.addEventListener('click', ()=> openDetail(p.id))
+      card.appendChild(imgWrap); card.appendChild(title); card.appendChild(meta); card.appendChild(row)
+      return card
+    }
+
+    function renderProducts(list){
+      productsRoot.innerHTML = ''
+      if(list.length === 0){
+        el('#emptyPlaceholder').style.display = 'block'
+      } else {
+        el('#emptyPlaceholder').style.display = 'none'
+      }
+      list.forEach(p => productsRoot.appendChild(buildCard(p)))
+    }
+
+    // Product detail modal
+    function openDetail(id){
+      const all = loadProducts()
+      const p = all.find(x => x.id === id)
+      if(!p) return
+      showModal(`
+        <div style="display:flex;gap:16px;align-items:flex-start;flex-direction:column">
+          <div class="detail-grid">
+            <div>
+              <div class="big-image"><img src="${p.image}" alt="${escapeHtml(p.title)}" style="max-height:100%;object-fit:cover;border-radius:8px" /></div>
+              <p style="margin-top:10px;color:var(--muted)">${escapeHtml(p.description || '')}</p>
+            </div>
+            <div>
+              <h2 style="margin-bottom:8px">${escapeHtml(p.title)}</h2>
+              <div class="small muted">Seller: ${escapeHtml(p.sellerName || 'Bazario')}</div>
+              <div style="margin-top:12px;font-weight:800;font-size:20px">$${Number(p.price).toFixed(2)}</div>
+              <div style="margin-top:12px;display:flex;gap:8px">
+                <button class="btn" id="detailAdd">Add to cart</button>
+                <button class="btn-outline" id="detailClose">Close</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      `)
+      el('#detailAdd').addEventListener('click', ()=>{ addToCart(p); closeModal() })
+      el('#detailClose').addEventListener('click', closeModal)
+    }
+
+    // Modal helpers
+    function showModal(html){
+      const root = el('#modalRoot')
+      root.style.display = 'block'
+      root.innerHTML = ''
+      const backdrop = create('div',{class:'modal-backdrop'})
+      const modal = create('div',{class:'modal'})
+      modal.innerHTML = html
+      backdrop.appendChild(modal)
+      root.appendChild(backdrop)
+      backdrop.addEventListener('click', (e)=>{ if(e.target === backdrop) closeModal() })
+    }
+    function closeModal(){ const root = el('#modalRoot'); root.style.display='none'; root.innerHTML='' }
+
+    // Cart modal
+    function openCart(){
+      if(CART.length === 0){
+        showModal(`<div style="padding:20px"><h3>Your cart</h3><div style="margin-top:12px" class="empty">Cart is empty</div><div style="margin-top:12px;display:flex;justify-content:flex-end"><button class="btn-outline" id="closeCart">Close</button></div></div>`)
+        el('#closeCart').addEventListener('click', closeModal)
+        return
+      }
+      const itemsHtml = CART.map(ci => `
+        <div class="cart-row">
+          <div style="flex:1">
+            <div style="font-weight:700">${escapeHtml(ci.title)}</div>
+            <div class="small muted">${escapeHtml(ci.sellerName || '')}</div>
+          </div>
+          <div style="width:220px;display:flex;align-items:center;gap:8px;justify-content:flex-end">
+            <input data-id="${ci.id}" class="qty" type="number" min="1" value="${ci.qty}" />
+            <div style="width:90px;text-align:right;font-weight:700">$${(ci.price*ci.qty).toFixed(2)}</div>
+            <button data-remove="${ci.id}" class="btn-outline">Remove</button>
+          </div>
+        </div>
+      `).join('')
+      showModal(`<div><h3>Your cart</h3><div style="margin-top:12px">${itemsHtml}</div><div style="margin-top:12px;display:flex;justify-content:space-between;align-items:center"><div class="small muted">Total: <strong>$${totalCart().toFixed(2)}</strong></div><div style="display:flex;gap:8px"><button class="btn-outline" id="closeCart">Continue</button><button class="btn" id="checkoutBtn">Checkout</button></div></div></div>`)
+      // attach listeners
+      el('#closeCart').addEventListener('click', closeModal)
+      el('#checkoutBtn').addEventListener('click', checkout)
+      elAll('.qty', document).forEach(input => input.addEventListener('change', (e)=> {
+        const id = e.target.getAttribute('data-id'); let val = parseInt(e.target.value) || 1
+        const item = CART.find(x=>x.id===id); if(!item) return; item.qty = Math.max(1, val); saveCartToMemory(); refreshCartModal()
+      }))
+      elAll('[data-remove]', document).forEach(btn => btn.addEventListener('click', ()=> {
+        const id = btn.getAttribute('data-remove'); CART = CART.filter(x=>x.id!==id); saveCartToMemory(); refreshCartModal()
+      }))
+    }
+
+    function refreshCartModal(){
+      closeModal(); openCart(); updateCartCount()
+    }
+
+    function addToCart(product){
+      const exists = CART.find(x=>x.id === product.id)
+      if(exists) exists.qty += 1
+      else CART.push({ id: product.id, title: product.title, price: Number(product.price), sellerName: product.sellerName, qty:1 })
+      saveCartToMemory(); updateCartCount()
+      // small toast
+      showToast('Added to cart')
+    }
+
+    function saveCartToMemory(){ sessionStorage.setItem('bazario_cart', JSON.stringify(CART)) }
+    function loadCartFromMemory(){ try { CART = JSON.parse(sessionStorage.getItem('bazario_cart')) || [] } catch(e){ CART = [] } updateCartCount() }
+
+    function totalCart(){ return CART.reduce((s,i)=>s+i.price*i.qty,0) }
+
+    // Checkout (demo)
+    function checkout(){
+      // For demo we simply clear cart and show "order placed" message.
+      const total = totalCart()
+      if(total <= 0) { alert('Cart is empty'); return }
+      closeModal()
+      showModal(`<div style="padding:20px"><h3>Checkout (Demo)</h3><p class="small muted">Total: <strong>$${total.toFixed(2)}</strong></p><p style="margin-top:12px">This is a demo — in a real app you'd be redirected to a payment gateway (Stripe/PayPal).</p><div style="margin-top:12px;display:flex;justify-content:flex-end;gap:8px"><button class="btn-outline" id="closeOk">Close</button><button class="btn" id="confirmOk">Place order</button></div></div>`)
+      el('#closeOk').addEventListener('click', closeModal)
+      el('#confirmOk').addEventListener('click', ()=>{
+        // "place order"
+        CART = []; saveCartToMemory(); updateCartCount(); closeModal()
+        showModal(`<div style="padding:20px"><h3>Order placed</h3><p class="small muted">Thank you — this was a demo order.</p><div style="margin-top:12px;display:flex;justify-content:flex-end"><button class="btn" id="closeThanks">Close</button></div></div>`)
+        el('#closeThanks').addEventListener('click', closeModal)
+      })
+    }
+
+    // Simple toast
+    function showToast(msg, ms=1300){
+      const t = create('div',{style:'position:fixed;right:20px;bottom:20px;background:#111827;color:#fff;padding:10px 14px;border-radius:10px;z-index:120'}, msg)
+      document.body.appendChild(t)
+      setTimeout(()=> t.style.opacity = '0.0', ms-200)
+      setTimeout(()=> t.remove(), ms)
+    }
+
+    // Search & filter
+    function applyFilters(){
+      const query = (searchInput.value || '').trim().toLowerCase()
+      const cat = catFilter.value
+      const sort = sortSelect.value
+      let list = loadProducts().slice()
+      if(cat) list = list.filter(p => p.category === cat)
+      if(query) list = list.filter(p => (p.title + ' ' + p.description + ' ' + p.sellerName).toLowerCase().includes(query))
+      if(sort === 'low') list.sort((a,b)=>a.price-b.price)
+      else if(sort === 'high') list.sort((a,b)=>b.price-a.price)
+      renderProducts(list)
+    }
+
+    // Seller: create store & add product
+    function createStore(){
+      const name = el('#storeName').value.trim()
+      if(!name) return alert('Store name required')
+      const stores = loadStores()
+      stores.push({ id: 's' + Date.now(), name, createdAt: new Date().toISOString() })
+      saveStores(stores)
+      showToast('Store created')
+    }
+
+    function addProductFromSidebar(){
+      const title = el('#prodTitle').value.trim()
+      const price = parseFloat(el('#prodPrice').value) || 0
+      const image = el('#prodImage').value.trim() || ('https://picsum.photos/seed/' + encodeURIComponent(title || Date.now()) + '/800/600')
+      const desc = el('#prodDesc').value.trim()
+      const category = el('#prodCategory').value
+      const stores = loadStores()
+      const seller = stores.length ? stores[stores.length-1].name : 'Bazario Seller'
+      if(!title || price <= 0) return alert('Provide product title and price')
+      const list = loadProducts()
+      const id = 'p' + Date.now()
+      list.unshift({ id, title, price, image, description: desc, category, sellerName: seller, stock: 20 })
+      saveProducts(list); applyFilters(); showToast('Product added')
+      // clear inputs
+      el('#prodTitle').value=''; el('#prodPrice').value=''; el('#prodDesc').value=''
+    }
+
+    function viewStores(){
+      const stores = loadStores()
+      if(stores.length === 0) return showModal(`<div style="padding:18px"><h3>My Stores</h3><div style="margin-top:12px" class="empty">No stores created</div><div style="margin-top:12px;display:flex;justify-content:flex-end"><button class="btn-outline" id="closeStores">Close</button></div></div>`)
+      const html = stores.map(s=>`<div style="padding:8px;border-bottom:1px solid #f1f1f1"><div style="font-weight:700">${escapeHtml(s.name)}</div><div class="small muted">Created: ${new Date(s.createdAt).toLocaleString()}</div></div>`).join('')
+      showModal(`<div style="padding:18px"><h3>My Stores</h3><div style="margin-top:12px">${html}</div><div style="margin-top:12px;display:flex;justify-content:flex-end"><button class="btn-outline" id="closeStores">Close</button></div></div>`)
+      el('#closeStores').addEventListener('click', closeModal)
+    }
+
+    // Utilities
+    function escapeHtml(s=''){ return String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])) }
+    function uniqueCategories(list){ return Array.from(new Set(list.map(x=>x.category).filter(Boolean))) }
+
+    // Reset demo data
+    function resetDemo(){
+      if(!confirm('Reset demo data? This will remove products & stores from your browser.')) return
+      localStorage.removeItem(LS_PRODUCTS); localStorage.removeItem(LS_STORES); sessionStorage.removeItem('bazario_cart')
+      location.reload()
+    }
+
+    // Refresh sidebar categories
+    function populateCategoryOptions(){
+      const cats = uniqueCategories(loadProducts())
+      catFilter.innerHTML = '<option value="">All categories</option>' + cats.map(c=>`<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('')
+    }
+
+    // Small initialization
+    (function init(){
+      ensureSeed()
+      populateCategoryOptions()
+      loadCartFromMemory()
+      applyFilters()
+
+      // event listeners
+      cartBtn.addEventListener('click', openCart)
+      searchInput.addEventListener('input', debounce(applyFilters, 220))
+      sortSelect.addEventListener('change', applyFilters)
+      catFilter.addEventListener('change', applyFilters)
+      createStoreBtn.addEventListener('click', ()=>{ document.querySelector('html,body').scrollTop = 0; el('#storeName').focus() })
+      saveStoreBtn.addEventListener('click', createStore)
+      addProductBtn.addEventListener('click', addProductFromSidebar)
+      viewStoresBtn.addEventListener('click', viewStores)
+      clearDataBtn.addEventListener('click', resetDemo)
+
+      // keyboard: press "c" to open cart quickly
+      document.addEventListener('keydown', (e)=>{ if(e.key === 'c' && document.activeElement.tagName !== 'INPUT' && document.activeElement.tagName !== 'TEXTAREA') openCart() })
+    })()
+
+    // small helpers
+    function debounce(fn, ms=200){
+      let t
+      return (...args)=>{ clearTimeout(t); t = setTimeout(()=>fn(...args), ms) }
+    }
+
+    // refresh modal content after cart changes
+    function refreshCartDisplay(){ updateCartCount() }
+
+    // simple persistence on unload
+    window.addEventListener('beforeunload', ()=>{ saveProducts(loadProducts()) })
+
+    // small function to refresh modal when cart changes
+    function saveCartToMemory(){ sessionStorage.setItem('bazario_cart', JSON.stringify(CART)) }
+
+    // initial render trigger functions
+    function loadAndRenderAll(){
+      populateCategoryOptions()
+      applyFilters()
+    }
+
+    // initial load hook to keep UI synced (when products changed)
+    // expose functions to global for debugging
+    window.Bazario = {
+      loadProducts, saveProducts, loadStores, saveStores, resetDemo
+    }
+
+    // helper to show initial toast
+    setTimeout(()=> showToast('Bazario demo ready — press "c" to open cart'), 600)
+
+    // small helper to refresh modal after cart update
+    function saveCartToMemory(){ sessionStorage.setItem('bazario_cart', JSON.stringify(CART)) }
+    // ensure CART var saved loaded
+    loadCartFromMemory()
+
+    // opportunistic: if products modified externally, refresh UI
+    setInterval(()=>{ /* no-op placeholder for future */ }, 4500)
+
+    // expose open/close modal functions used above
+    window.openCart = openCart
+
+    // helper: when products updated in UI e.g. after add, re-render categories
+    const origSaveProducts = saveProducts
+    saveProducts = function(list){ origSaveProducts(list); populateCategoryOptions(); applyFilters() }
+
+    // ensure applyFilters var accessible
+    window.applyFilters = applyFilters
+
+    // small tidy: if first load, render
+    loadAndRenderAll()
+  })();
+  </script>
+</body>
+</html>
+```
+```html
+<!doctype html>
+<!--
+  Bazario — Single-file demo (HTML + CSS + JS)
+  - Black / Grey / White theme
+  - Responsive product grid, product detail modal
+  - Search, sorting, category filter
+  - Add-to-cart, cart modal, simple checkout (demo)
+  - Seller "create store" & "add product" (stored in localStorage)
+  - All in one file so you can copy-paste into index.html and open in a browser
+
+  How to use:
+  1. Save this file as `index.html`
+  2. Open in your browser (double-click or drag to Chrome/Edge/Firefox)
+  3. To reset demo data, open developer console and run:
+       localStorage.removeItem('bazario_products'); localStorage.removeItem('bazario_stores');
+-->
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Bazario — Demo Marketplace</title>
+  <style>
+    :root{
+      --bg:#0b0b0b;      /* black */
+      --panel:#0f1720;   /* very dark grey */
+      --muted:#9ca3af;   /* grey text */
+      --surface:#111827; /* heading bg */
+      --card:#ffffff;    /* card bg - white */
+      --soft:#f3f4f6;    /* page bg light */
+      --accent:#111827;  /* black accents */
+    }
+    /* Reset */
+    *{box-sizing:border-box;margin:0;padding:0;font-family:Inter,ui-sans-serif,system-ui,-apple-system,'Segoe UI',Roboto,'Helvetica Neue',Arial}
+    html,body,#root{height:100%}
+    body{background:var(--soft);color:var(--accent);line-height:1.4}
+    a{color:inherit;text-decoration:none}
+    img{max-width:100%;display:block}
+    /* Header */
+    .header{
+      background:var(--bg); color:#fff;
+      padding:14px 18px; position:sticky; top:0; z-index:40;
+      box-shadow:0 6px 18px rgba(2,6,23,0.5);
+    }
+    .container{max-width:1200px;margin:0 auto}
+    .header-inner{display:flex;align-items:center;justify-content:space-between;gap:12px}
+    .brand{font-weight:800;font-size:22px;letter-spacing:0.6px}
+    .nav{display:flex;gap:10px;align-items:center}
+    .btn{background:#111827;color:#fff;padding:8px 12px;border-radius:8px;border:none;cursor:pointer;font-weight:600}
+    .btn-outline{background:transparent;border:1px solid #374151;color:#111827;padding:8px 12px;border-radius:8px}
+    .search{background:#0f1720;color:#fff;padding:6px 10px;border-radius:8px;border:1px solid #1f2937;width:280px}
+    .mobile-toggle{display:none}
+    /* Layout */
+    .main{padding:18px}
+    .grid{display:grid;grid-template-columns:1fr 320px;gap:18px}
+    .content{background:transparent}
+    .sidebar{padding:12px;border-radius:10px}
+    /* Product card */
+    .product-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-top:12px}
+    .card{background:var(--card);border-radius:10px;padding:12px;box-shadow:0 6px 18px rgba(2,6,23,0.06);border:1px solid #e6e7ea;display:flex;flex-direction:column;gap:10px}
+    .card .image{height:180px;background:#f3f4f6;border-radius:8px;display:flex;align-items:center;justify-content:center;overflow:hidden}
+    .title{font-weight:700;color:#0f1720}
+    .meta{color:var(--muted);font-size:13px}
+    .price{font-weight:800;color:#0f1720}
+    .card .row{display:flex;align-items:center;justify-content:space-between;gap:8px}
+    .add{background:#0b0b0b;color:#fff;padding:8px 10px;border-radius:8px;border:none;cursor:pointer}
+    /* Cart modal */
+    .modal-backdrop{position:fixed;inset:0;background:rgba(0,0,0,0.5);display:flex;align-items:center;justify-content:center;z-index:60}
+    .modal{background:#fff;width:95%;max-width:760px;border-radius:10px;padding:18px}
+    .cart-row{display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-bottom:1px solid #ececec}
+    .qty{width:56px;padding:6px;border:1px solid #ddd;border-radius:6px}
+    /* Product modal detail */
+    .detail-grid{display:grid;grid-template-columns:1fr 340px;gap:16px}
+    .big-image{height:380px;background:#f3f4f6;border-radius:10px;display:flex;align-items:center;justify-content:center}
+    /* Sidebar styles */
+    .panel{background:#fff;padding:14px;border-radius:10px;border:1px solid #e6e7ea}
+    .panel h4{font-weight:700;margin-bottom:8px}
+    .input,select,textarea{width:100%;padding:8px;border-radius:8px;border:1px solid #d1d5db}
+    .small{font-size:13px;color:var(--muted)}
+    /* Footer */
+    footer{padding:20px;text-align:center;color:var(--muted);font-size:13px;margin-top:18px}
+    /* Responsive */
+    @media (max-width:1000px){
+      .product-grid{grid-template-columns:repeat(2,1fr)}
+      .grid{grid-template-columns:1fr;gap:12px}
+      .sidebar{order:2}
+      .mobile-toggle{display:inline-block}
+      .search{width:150px}
+    }
+    @media (max-width:600px){
+      .product-grid{grid-template-columns:1fr}
+      .brand{font-size:18px}
+      .search{display:none}
+      .mobile-toggle{display:inline-block}
+    }
+    /* tiny helpers */
+    .muted{color:var(--muted)}
+    .center{display:flex;align-items:center;gap:8px}
+    .badge{background:#efefef;padding:6px 8px;border-radius:8px;font-weight:700}
+    .empty{padding:28px;text-align:center;color:var(--muted)}
+  </style>
+</head>
+<body>
+  <header class="header">
+    <div class="container header-inner">
+      <div class="center">
+        <div class="brand">Bazario</div>
+        <div class="muted small" style="margin-left:10px">Your black & white marketplace</div>
+      </div>
+      <div class="nav">
+        <input id="search" placeholder="Search products..." class="search" />
+        <button id="mobileMenu" class="btn-outline mobile-toggle">Menu</button>
+        <button id="cartBtn" class="btn">Cart (<span id="cartCount">0</span>)</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="main container">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:12px">
+      <div>
+        <h1 style="font-size:24px;font-weight:800">Featured products</h1>
+        <p class="muted small">Black / grey / white theme — demo marketplace (static)</p>
+      </div>
+
+      <div style="display:flex;gap:8px;align-items:center">
+        <select id="categoryFilter" class="input" style="width:160px">
+          <option value="">All categories</option>
+        </select>
+        <select id="sortBy" class="input" style="width:160px">
+          <option value="popular">Sort: Popular</option>
+          <option value="low">Price: Low to High</option>
+          <option value="high">Price: High to Low</option>
+        </select>
+        <button id="createStore" class="btn-outline">Create Store</button>
+      </div>
+    </div>
+
+    <section class="grid" style="margin-top:14px">
+      <div class="content">
+        <div id="products" class="product-grid">
+          <!-- product cards injected here -->
+        </div>
+        <div id="emptyPlaceholder" class="empty" style="display:none">No products found</div>
+      </div>
+
+      <aside class="sidebar">
+        <div class="panel">
+          <h4>Seller Tools (demo)</h4>
+          <p class="small">Create a seller store and add products — stored in your browser (localStorage).</p>
+
+          <div style="margin-top:10px">
+            <label class="small">Store name</label>
+            <input id="storeName" class="input" placeholder="My Store" />
+          </div>
+          <div style="margin-top:8px">
+            <label class="small">Product title</label>
+            <input id="prodTitle" class="input" placeholder="Awesome Shoes" />
+          </div>
+          <div style="margin-top:8px;display:grid;grid-template-columns:1fr 1fr;gap:8px">
+            <input id="prodPrice" class="input" placeholder="Price (USD)" />
+            <input id="prodImage" class="input" placeholder="Image URL (optional)" />
+          </div>
+          <div style="margin-top:8px">
+            <select id="prodCategory" class="input">
+              <option>Clothing</option><option>Electronics</option><option>Home</option><option>Beauty</option><option>Sports</option>
+            </select>
+          </div>
+          <div style="margin-top:8px">
+            <textarea id="prodDesc" class="input" placeholder="Short description" rows="3"></textarea>
+          </div>
+          <div style="margin-top:10px;display:flex;gap:8px">
+            <button id="saveStore" class="btn">Create store</button>
+            <button id="addProduct" class="btn-outline">Add product</button>
+          </div>
+        </div>
+
+        <div class="panel" style="margin-top:12px">
+          <h4>Quick Links</h4>
+          <p class="small">Demo-only links to simulate buyer/seller flows.</p>
+          <div style="display:flex;flex-direction:column;gap:8px;margin-top:8px">
+            <button id="viewStores" class="btn-outline">My Stores</button>
+            <button id="clearData" class="btn-outline">Reset Demo Data</button>
+          </div>
+        </div>
+      </aside>
+    </section>
+
+    <footer>
+      © <span id="year"></span> Bazario — Demo marketplace. No real payments.
+    </footer>
+  </main>
+
+  <!-- PRODUCT DETAIL / CART MODALS (hidden initially) -->
+  <div id="modalRoot" style="display:none"></div>
+
+  <script>
+  /****************************************************************
+   * Bazario — Single-file JS
+   * - Product list stored in localStorage key: bazario_products
+   * - Stores stored in localStorage key: bazario_stores
+   * - This code creates a small demo with fake products on first run
+   ****************************************************************/
+
+  (function(){
+    // Utilities
+    function el(q, parent=document) { return parent.querySelector(q) }
+    function elAll(q, parent=document) { return Array.from(parent.querySelectorAll(q)) }
+    function create(tag, attrs={}, ...children){
+      const e = document.createElement(tag)
+      for(const k in attrs) if(k==='style') e.style.cssText = attrs[k]; else e.setAttribute(k, attrs[k])
+      children.forEach(c => { if(typeof c === 'string') e.appendChild(document.createTextNode(c)); else if(c) e.appendChild(c) })
+      return e
+    }
+
+    // DOM refs
+    const productsRoot = el('#products')
+    const cartBtn = el('#cartBtn'); const cartCountEl = el('#cartCount')
+    const searchInput = el('#search'); const sortSelect = el('#sortBy'); const catFilter = el('#categoryFilter')
+    const createStoreBtn = el('#createStore'); const saveStoreBtn = el('#saveStore'); const addProductBtn = el('#addProduct')
+    const viewStoresBtn = el('#viewStores'); const clearDataBtn = el('#clearData'); const yearEl = el('#year')
+
+    yearEl.textContent = new Date().getFullYear()
+
+    // LocalStorage helpers
+    const LS_PRODUCTS = 'bazario_products'
+    const LS_STORES = 'bazario_stores'
+    function loadProducts(){
+      try { return JSON.parse(localStorage.getItem(LS_PRODUCTS)) || [] }
+      catch(e){ return [] }
+    }
+    function saveProducts(list){ localStorage.setItem(LS_PRODUCTS, JSON.stringify(list)) }
+    function loadStores(){ try { return JSON.parse(localStorage.getItem(LS_STORES)) || [] } catch(e){ return [] } }
+    function saveStores(list){ localStorage.setItem(LS_STORES, JSON.stringify(list)) }
+
+    // Seed demo products (only if no products present)
+    function ensureSeed(){
+      const existing = loadProducts()
+      if(existing && existing.length>0) return existing
+      const seed = [
+        { id: 'p1', title: 'Classic T-Shirt', price: 19.99, category:'Clothing', sellerName:'StyleStore', image:'https://picsum.photos/seed/tshirt/800/600', description:'Comfortable cotton tee, multiple sizes', stock:24},
+        { id: 'p2', title: 'Wireless Earbuds', price: 39.99, category:'Electronics', sellerName:'SoundHub', image:'https://picsum.photos/seed/earbuds/800/600', description:'True wireless earbuds with charging case', stock:12},
+        { id: 'p3', title: 'Ceramic Mug Set', price: 14.49, category:'Home', sellerName:'HomeJoy', image:'https://picsum.photos/seed/mug/800/600', description:'Set of 2 ceramic mugs', stock:40},
+        { id: 'p4', title: 'Running Sneakers', price: 54.99, category:'Sports', sellerName:'FitStep', image:'https://picsum.photos/seed/shoes/800/600', description:'Lightweight running shoes', stock:18},
+        { id: 'p5', title: 'Silk Scarf', price: 22.00, category:'Clothing', sellerName:'SilkWay', image:'https://picsum.photos/seed/scarf/800/600', description:'Premium silk scarf', stock:30},
+        { id: 'p6', title: 'Bluetooth Speaker', price: 45.50, category:'Electronics', sellerName:'BeatBox', image:'https://picsum.photos/seed/speaker/800/600', description:'Portable speaker with rich bass', stock:15},
+        { id: 'p7', title: 'Yoga Mat', price: 25.99, category:'Sports', sellerName:'ZenGear', image:'https://picsum.photos/seed/yogamat/800/600', description:'Non-slip yoga mat', stock:22},
+        { id: 'p8', title: 'Desk Lamp', price: 18.75, category:'Home', sellerName:'BrightHome', image:'https://picsum.photos/seed/lamp/800/600', description:'Adjustable LED desk lamp', stock:28},
+        { id: 'p9', title: 'Face Moisturizer', price: 12.99, category:'Beauty', sellerName:'GlowLab', image:'https://picsum.photos/seed/cream/800/600', description:'Hydrating daily moisturizer', stock:50}
+      ]
+      saveProducts(seed)
+      return seed
+    }
+
+    // Cart (in-memory)
+    let CART = []
+    function updateCartCount(){ cartCountEl.textContent = CART.reduce((s,i)=>s+i.qty,0) }
+
+    // Render helpers
+    function buildCard(p){
+      const card = create('div',{class:'card'})
+      const imgWrap = create('div',{class:'image'}, create('img',{src:p.image, alt:p.title}))
+      const title = create('div',{class:'title'}, p.title)
+      const meta = create('div',{class:'meta'}, p.sellerName + ' • ' + p.category)
+      const price = create('div',{class:'price'}, '$' + Number(p.price).toFixed(2))
+      const row = create('div',{class:'row'})
+      const addBtn = create('button',{class:'add'}, 'Add')
+      addBtn.addEventListener('click', ()=>{ addToCart(p) })
+      row.appendChild(price); row.appendChild(addBtn)
+      imgWrap.addEventListener('click', ()=> openDetail(p.id))
+      card.appendChild(imgWrap); card.appendChild(title); card.appendChild(meta); card.appendChild(row)
+      return card
+    }
+
+    function renderProducts(list){
+      productsRoot.innerHTML = ''
+      if(list.length === 0){
+        el('#emptyPlaceholder').style.display = 'block'
+      } else {
+        el('#emptyPlaceholder').style.display = 'none'
+      }
+      list.forEach(p => productsRoot.appendChild(buildCard(p)))
+    }
+
+    // Product detail modal
+    function openDetail(id){
+      const all = loadProducts()
+      const p = all.find(x => x.id === id)
+      if(!p) return
+      showModal(`
+        <div style="display:flex;gap:16px;align-items:flex-start;flex-direction:column">
+          <div class="detail-grid">
+            <div>
+              <div class="big-image"><img src="${p.image}" alt="${escapeHtml(p.title)}" style="max-height:100%;object-fit:cover;border-radius:8px" /></div>
+              <p style="margin-top:10px;color:var(--muted)">${escapeHtml(p.description || '')}</p>
+            </div>
+            <div>
+              <h2 style="margin-bottom:8px">${escapeHtml(p.title)}</h2>
+              <div class="small muted">Seller: ${escapeHtml(p.sellerName || 'Bazario')}</div>
+              <div style="margin-top:12px;font-weight:800;font-size:20px">$${Number(p.price).toFixed(2)}</div>
+              <div style="margin-top:12px;display:flex;gap:8px">
+                <button class="btn" id="detailAdd">Add to cart</button>
+                <button class="btn-outline" id="detailClose">Close</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      `)
+      el('#detailAdd').addEventListener('click', ()=>{ addToCart(p); closeModal() })
+      el('#detailClose').addEventListener('click', closeModal)
+    }
+
+    // Modal helpers
+    function showModal(html){
+      const root = el('#modalRoot')
+      root.style.display = 'block'
+      root.innerHTML = ''
+      const backdrop = create('div',{class:'modal-backdrop'})
+      const modal = create('div',{class:'modal'})
+      modal.innerHTML = html
+      backdrop.appendChild(modal)
+      root.appendChild(backdrop)
+      backdrop.addEventListener('click', (e)=>{ if(e.target === backdrop) closeModal() })
+    }
+    function closeModal(){ const root = el('#modalRoot'); root.style.display='none'; root.innerHTML='' }
+
+    // Cart modal
+    function openCart(){
+      if(CART.length === 0){
+        showModal(`<div style="padding:20px"><h3>Your cart</h3><div style="margin-top:12px" class="empty">Cart is empty</div><div style="margin-top:12px;display:flex;justify-content:flex-end"><button class="btn-outline" id="closeCart">Close</button></div></div>`)
+        el('#closeCart').addEventListener('click', closeModal)
+        return
+      }
+      const itemsHtml = CART.map(ci => `
+        <div class="cart-row">
+          <div style="flex:1">
+            <div style="font-weight:700">${escapeHtml(ci.title)}</div>
+            <div class="small muted">${escapeHtml(ci.sellerName || '')}</div>
+          </div>
+          <div style="width:220px;display:flex;align-items:center;gap:8px;justify-content:flex-end">
+            <input data-id="${ci.id}" class="qty" type="number" min="1" value="${ci.qty}" />
+            <div style="width:90px;text-align:right;font-weight:700">$${(ci.price*ci.qty).toFixed(2)}</div>
+            <button data-remove="${ci.id}" class="btn-outline">Remove</button>
+          </div>
+        </div>
+      `).join('')
+      showModal(`<div><h3>Your cart</h3><div style="margin-top:12px">${itemsHtml}</div><div style="margin-top:12px;display:flex;justify-content:space-between;align-items:center"><div class="small muted">Total: <strong>$${totalCart().toFixed(2)}</strong></div><div style="display:flex;gap:8px"><button class="btn-outline" id="closeCart">Continue</button><button class="btn" id="checkoutBtn">Checkout</button></div></div></div>`)
+      // attach listeners
+      el('#closeCart').addEventListener('click', closeModal)
+      el('#checkoutBtn').addEventListener('click', checkout)
+      elAll('.qty', document).forEach(input => input.addEventListener('change', (e)=> {
+        const id = e.target.getAttribute('data-id'); let val = parseInt(e.target.value) || 1
+        const item = CART.find(x=>x.id===id); if(!item) return; item.qty = Math.max(1, val); saveCartToMemory(); refreshCartModal()
+      }))
+      elAll('[data-remove]', document).forEach(btn => btn.addEventListener('click', ()=> {
+        const id = btn.getAttribute('data-remove'); CART = CART.filter(x=>x.id!==id); saveCartToMemory(); refreshCartModal()
+      }))
+    }
+
+    function refreshCartModal(){
+      closeModal(); openCart(); updateCartCount()
+    }
+
+    function addToCart(product){
+      const exists = CART.find(x=>x.id === product.id)
+      if(exists) exists.qty += 1
+      else CART.push({ id: product.id, title: product.title, price: Number(product.price), sellerName: product.sellerName, qty:1 })
+      saveCartToMemory(); updateCartCount()
+      // small toast
+      showToast('Added to cart')
+    }
+
+    function saveCartToMemory(){ sessionStorage.setItem('bazario_cart', JSON.stringify(CART)) }
+    function loadCartFromMemory(){ try { CART = JSON.parse(sessionStorage.getItem('bazario_cart')) || [] } catch(e){ CART = [] } updateCartCount() }
+
+    function totalCart(){ return CART.reduce((s,i)=>s+i.price*i.qty,0) }
+
+    // Checkout (demo)
+    function checkout(){
+      // For demo we simply clear cart and show "order placed" message.
+      const total = totalCart()
+      if(total <= 0) { alert('Cart is empty'); return }
+      closeModal()
+      showModal(`<div style="padding:20px"><h3>Checkout (Demo)</h3><p class="small muted">Total: <strong>$${total.toFixed(2)}</strong></p><p style="margin-top:12px">This is a demo — in a real app you'd be redirected to a payment gateway (Stripe/PayPal).</p><div style="margin-top:12px;display:flex;justify-content:flex-end;gap:8px"><button class="btn-outline" id="closeOk">Close</button><button class="btn" id="confirmOk">Place order</button></div></div>`)
+      el('#closeOk').addEventListener('click', closeModal)
+      el('#confirmOk').addEventListener('click', ()=>{
+        // "place order"
+        CART = []; saveCartToMemory(); updateCartCount(); closeModal()
+        showModal(`<div style="padding:20px"><h3>Order placed</h3><p class="small muted">Thank you — this was a demo order.</p><div style="margin-top:12px;display:flex;justify-content:flex-end"><button class="btn" id="closeThanks">Close</button></div></div>`)
+        el('#closeThanks').addEventListener('click', closeModal)
+      })
+    }
+
+    // Simple toast
+    function showToast(msg, ms=1300){
+      const t = create('div',{style:'position:fixed;right:20px;bottom:20px;background:#111827;color:#fff;padding:10px 14px;border-radius:10px;z-index:120'}, msg)
+      document.body.appendChild(t)
+      setTimeout(()=> t.style.opacity = '0.0', ms-200)
+      setTimeout(()=> t.remove(), ms)
+    }
+
+    // Search & filter
+    function applyFilters(){
+      const query = (searchInput.value || '').trim().toLowerCase()
+      const cat = catFilter.value
+      const sort = sortSelect.value
+      let list = loadProducts().slice()
+      if(cat) list = list.filter(p => p.category === cat)
+      if(query) list = list.filter(p => (p.title + ' ' + p.description + ' ' + p.sellerName).toLowerCase().includes(query))
+      if(sort === 'low') list.sort((a,b)=>a.price-b.price)
+      else if(sort === 'high') list.sort((a,b)=>b.price-a.price)
+      renderProducts(list)
+    }
+
+    // Seller: create store & add product
+    function createStore(){
+      const name = el('#storeName').value.trim()
+      if(!name) return alert('Store name required')
+      const stores = loadStores()
+      stores.push({ id: 's' + Date.now(), name, createdAt: new Date().toISOString() })
+      saveStores(stores)
+      showToast('Store created')
+    }
+
+    function addProductFromSidebar(){
+      const title = el('#prodTitle').value.trim()
+      const price = parseFloat(el('#prodPrice').value) || 0
+      const image = el('#prodImage').value.trim() || ('https://picsum.photos/seed/' + encodeURIComponent(title || Date.now()) + '/800/600')
+      const desc = el('#prodDesc').value.trim()
+      const category = el('#prodCategory').value
+      const stores = loadStores()
+      const seller = stores.length ? stores[stores.length-1].name : 'Bazario Seller'
+      if(!title || price <= 0) return alert('Provide product title and price')
+      const list = loadProducts()
+      const id = 'p' + Date.now()
+      list.unshift({ id, title, price, image, description: desc, category, sellerName: seller, stock: 20 })
+      saveProducts(list); applyFilters(); showToast('Product added')
+      // clear inputs
+      el('#prodTitle').value=''; el('#prodPrice').value=''; el('#prodDesc').value=''
+    }
+
+    function viewStores(){
+      const stores = loadStores()
+      if(stores.length === 0) return showModal(`<div style="padding:18px"><h3>My Stores</h3><div style="margin-top:12px" class="empty">No stores created</div><div style="margin-top:12px;display:flex;justify-content:flex-end"><button class="btn-outline" id="closeStores">Close</button></div></div>`)
+      const html = stores.map(s=>`<div style="padding:8px;border-bottom:1px solid #f1f1f1"><div style="font-weight:700">${escapeHtml(s.name)}</div><div class="small muted">Created: ${new Date(s.createdAt).toLocaleString()}</div></div>`).join('')
+      showModal(`<div style="padding:18px"><h3>My Stores</h3><div style="margin-top:12px">${html}</div><div style="margin-top:12px;display:flex;justify-content:flex-end"><button class="btn-outline" id="closeStores">Close</button></div></div>`)
+      el('#closeStores').addEventListener('click', closeModal)
+    }
+
+    // Utilities
+    function escapeHtml(s=''){ return String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])) }
+    function uniqueCategories(list){ return Array.from(new Set(list.map(x=>x.category).filter(Boolean))) }
+
+    // Reset demo data
+    function resetDemo(){
+      if(!confirm('Reset demo data? This will remove products & stores from your browser.')) return
+      localStorage.removeItem(LS_PRODUCTS); localStorage.removeItem(LS_STORES); sessionStorage.removeItem('bazario_cart')
+      location.reload()
+    }
+
+    // Refresh sidebar categories
+    function populateCategoryOptions(){
+      const cats = uniqueCategories(loadProducts())
+      catFilter.innerHTML = '<option value="">All categories</option>' + cats.map(c=>`<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('')
+    }
+
+    // Small initialization
+    (function init(){
+      ensureSeed()
+      populateCategoryOptions()
+      loadCartFromMemory()
+      applyFilters()
+
+      // event listeners
+      cartBtn.addEventListener('click', openCart)
+      searchInput.addEventListener('input', debounce(applyFilters, 220))
+      sortSelect.addEventListener('change', applyFilters)
+      catFilter.addEventListener('change', applyFilters)
+      createStoreBtn.addEventListener('click', ()=>{ document.querySelector('html,body').scrollTop = 0; el('#storeName').focus() })
+      saveStoreBtn.addEventListener('click', createStore)
+      addProductBtn.addEventListener('click', addProductFromSidebar)
+      viewStoresBtn.addEventListener('click', viewStores)
+      clearDataBtn.addEventListener('click', resetDemo)
+
+      // keyboard: press "c" to open cart quickly
+      document.addEventListener('keydown', (e)=>{ if(e.key === 'c' && document.activeElement.tagName !== 'INPUT' && document.activeElement.tagName !== 'TEXTAREA') openCart() })
+    })()
+
+    // small helpers
+    function debounce(fn, ms=200){
+      let t
+      return (...args)=>{ clearTimeout(t); t = setTimeout(()=>fn(...args), ms) }
+    }
+
+    // refresh modal content after cart changes
+    function refreshCartDisplay(){ updateCartCount() }
+
+    // simple persistence on unload
+    window.addEventListener('beforeunload', ()=>{ saveProducts(loadProducts()) })
+
+    // small function to refresh modal when cart changes
+    function saveCartToMemory(){ sessionStorage.setItem('bazario_cart', JSON.stringify(CART)) }
+
+    // initial render trigger functions
+    function loadAndRenderAll(){
+      populateCategoryOptions()
+      applyFilters()
+    }
+
+    // initial load hook to keep UI synced (when products changed)
+    // expose functions to global for debugging
+    window.Bazario = {
+      loadProducts, saveProducts, loadStores, saveStores, resetDemo
+    }
+
+    // helper to show initial toast
+    setTimeout(()=> showToast('Bazario demo ready — press "c" to open cart'), 600)
+
+    // small helper to refresh modal after cart update
+    function saveCartToMemory(){ sessionStorage.setItem('bazario_cart', JSON.stringify(CART)) }
+    // ensure CART var saved loaded
+    loadCartFromMemory()
+
+    // opportunistic: if products modified externally, refresh UI
+    setInterval(()=>{ /* no-op placeholder for future */ }, 4500)
+
+    // expose open/close modal functions used above
+    window.openCart = openCart
+
+    // helper: when products updated in UI e.g. after add, re-render categories
+    const origSaveProducts = saveProducts
+    saveProducts = function(list){ origSaveProducts(list); populateCategoryOptions(); applyFilters() }
+
+    // ensure applyFilters var accessible
+    window.applyFilters = applyFilters
+
+    // small tidy: if first load, render
+    loadAndRenderAll()
+  })();
+  </script>
+</body>
+</html>
+```
